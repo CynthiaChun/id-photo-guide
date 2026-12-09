@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- 嚴格限制資源來源與連線，封鎖外部資料傳輸 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none';">
+    <title>1吋證件照輔助拍攝器 | 本地端隱私安全</title>
+    <style>
+        :root {
+            --bg-main: #0f172a;
+            --bg-surface: #1e293b;
+            --bg-card: #0b1120;
+            --bg-subtle: #334155;
+            --border-subtle: #334155;
+            --border-muted: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --emerald: #34d399;
+            --emerald-btn: #10b981;
+            --emerald-btn-hover: #34d399;
+            --amber: #fbbf24;
+            --rose: #fb7185;
+            --sky: #38bdf8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            overscroll-behavior-y: contain;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* 頂部列 */
+        .header {
+            width: 100%;
+            background-color: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-muted);
+            padding: 12px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        .header-inner {
+            max-width: 448px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .privacy-badge {
+            margin: 4px 0 0;
+            font-size: 11px;
+            color: var(--emerald);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn {
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background-color 0.2s ease, transform 0.12s ease, opacity 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .guide-btn {
+            font-size: 12px;
+            background-color: var(--bg-surface);
+            color: #e2e8f0;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            border: 1px solid var(--border-subtle);
+            white-space: nowrap;
+        }
+
+        .guide-btn:hover {
+            background-color: var(--bg-subtle);
+        }
+
+        /* 主內容 */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            width: 100%;
+            max-width: 448px;
+            margin: 0 auto;
+        }
+
+        /* 狀態橫幅 */
+        .status-banner {
+            width: 100%;
+            margin-bottom: 12px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background-color: rgba(30, 41, 59, 0.92);
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.25);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+
+        .status-banner.status-error {
+            background-color: rgba(76, 5, 25, 0.92);
+            border-color: #be123c;
+        }
+
+        .status-banner.status-warning {
+            background-color: rgba(69, 26, 3, 0.92);
+            border-color: #b45309;
+        }
+
+        .status-banner.status-good {
+            background-color: rgba(6, 78, 59, 0.92);
+            border-color: #047857;
+        }
+
+        .status-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 9999px;
+            flex-shrink: 0;
+            background-color: var(--amber);
+        }
+
+        .status-dot.pulse {
+            animation: pulseAnim 1.6s infinite;
+        }
+
+        .status-dot.ping {
+            background-color: #f43f5e;
+            animation: pulseAnim 1s infinite;
+        }
+
+        .status-dot.good {
+            background-color: var(--emerald);
+        }
+
+        @keyframes pulseAnim {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .status-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: #f1f5f9;
+            line-height: 1.35;
+        }
+
+        .brightness-badge {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background-color: var(--bg-main);
+            color: var(--text-muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* 4:5 取景框 */
+        .camera-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 5;
+            background-color: var(--bg-card);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 2px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .video-element {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .mirror-video {
+            transform: scaleX(-1);
+        }
+
+        .overlay-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .countdown-overlay {
+            position: absolute;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .countdown-number {
+            font-size: 72px;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .error-overlay {
+            position: absolute;
+            inset: 0;
+            background-color: var(--bg-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            z-index: 20;
+        }
+
+        .error-msg {
+            font-size: 14px;
+            color: #e2e8f0;
+            font-weight: 500;
+            margin: 0 0 16px;
+            line-height: 1.5;
+        }
+
+        .retry-btn {
+            padding: 10px 20px;
+            background-color: var(--emerald-btn);
+            color: var(--bg-card);
+            font-weight: 700;
+            font-size: 14px;
+            border-radius: 12px;
+        }
+
+        .retry-btn:hover {
+            background-color: var(--emerald-btn-hover);
+        }
+
+        /* 三項指標 */
+        .metrics-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .metric-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-muted);
+            border-radius: 12px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .metric-value {
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 3px;
+            color: var(--amber);
+        }
+
+        .metric-value.ok { color: var(--emerald); }
+        .metric-value.warn { color: var(--amber); }
+        .metric-value.bad { color: var(--rose); }
+
+        /* 控制列 */
+        .controls {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .btn-secondary {
+            flex: 1;
+            padding: 12px;
+            background-color: var(--bg-surface);
+            color: #e2e8f0;
+            border-radius: 12px;
+            font-weight: 500;
+            font-size: 14px;
+            gap: 6px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--bg-subtle);
+        }
+
+        .btn-primary {
+            flex: 1.5;
+            padding: 14px 16px;
+            background-color: var(--emerald-btn);
+            color: var(--bg-card);
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 15px;
+            gap: 8px;
+            box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.25);
+        }
+
+        .btn-primary:hover {
+            background-color: var(--emerald-btn-hover);
+        }
+
+        .shutter-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 9999px;
+            border: 2px solid var(--bg-card);
+            background-color: #ffffff;
+        }
+
+        /* 彈窗 */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(2, 6, 23, 0.88);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-card {
+            background-color: var(--bg-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            max-width: 384px;
+            width: 100%;
+            padding: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .modal-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ratio-tag {
+            font-size: 11px;
+            color: var(--text-muted);
+            background-color: var(--bg-surface);
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        .preview-box {
+            width: 192px;
+            aspect-ratio: 4 / 5;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid rgba(52, 211, 153, 0.5);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+            margin-bottom: 12px;
+            background-color: #ffffff;
+        }
+
+        .preview-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .notice-box {
+            width: 100%;
+            background-color: rgba(30, 41, 59, 0.85);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            color: #cbd5e1;
+            line-height: 1.55;
+        }
+
+        .notice-title {
+            font-weight: 700;
+            color: var(--emerald);
+            margin: 0 0 4px;
+        }
+
+        .notice-box p {
+            margin: 0;
+        }
+
+        .modal-actions {
+            width: 100%;
+            display: flex;
+            gap: 10px;
+        }
+
+        .modal-actions .btn-secondary,
+        .modal-actions .btn-primary {
+            flex: 1;
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+
+        .guide-heading {
+            margin: 0 0 12px;
+            width: 100%;
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .guide-list {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 20px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 14px;
+            color: #cbd5e1;
+            line-height: 1.5;
+        }
+
+        .guide-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .guide-num {
+            color: var(--emerald);
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .full-width-btn {
+            width: 100%;
+            padding: 10px 16px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 頂部隱私安全宣告與標題 -->
+    <header class="header">
+        <div class="header-inner">
+            <div>
+                <h1 class="brand-title">
+                    <svg width="20" height="20" style="color: #34d399; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    1吋證件照輔助器
+                </h1>
+                <p class="privacy-badge">
+                    <svg width="14" height="14" style="flex-shrink: 0;" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                    </svg>
+                    100% 本地端運算，零對外連線，不儲存個資
+                </p>
+            </div>
+            <button id="toggleGuideBtn" type="button" class="btn guide-btn">拍攝規範</button>
+        </div>
+    </header>
+
+    <!-- 主要拍攝視窗區 -->
+    <main class="main">
+        <!-- 狀態提示橫幅 -->
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite">
+            <div class="status-left">
+                <span id="statusDot" class="status-dot pulse"></span>
+                <span id="statusText" class="status-text">正在啟動相機...</span>
+            </div>
+            <span id="brightnessBadge" class="brightness-badge">亮度: --</span>
+        </div>
+
+        <!-- 1吋比例取景框 (4:5 比例) -->
+        <div id="cameraContainer" class="camera-container">
+            <video id="videoElement" autoplay playsinline muted class="video-element mirror-video"></video>
+
+            <!-- 證件照標準輔助線 SVG 疊層 -->
+            <svg id="overlaySvg" class="overlay-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                    <mask id="headMask">
+                        <rect width="400" height="500" fill="white"/>
+                        <ellipse cx="200" cy="225" rx="95" ry="125" fill="black"/>
+                        <path d="M 40 500 C 40 390, 120 375, 200 375 C 280 375, 360 390, 360 500 Z" fill="black"/>
+                    </mask>
+                </defs>
+
+                <rect width="400" height="500" fill="rgba(15, 23, 42, 0.45)" mask="url(#headMask)"/>
+
+                <!-- 頭頂最高處參考線 -->
+                <line x1="80" y1="75" x2="320" y2="75" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="6,4"/>
+                <text x="200" y="67" fill="#38bdf8" font-size="12" text-anchor="middle" font-weight="bold">頭頂請對齊此線 (勿戴帽)</text>
+
+                <!-- 眼睛水平參考線 -->
+                <line x1="110" y1="210" x2="290" y2="210" stroke="#a7f3d0" stroke-width="1" stroke-dasharray="4,4" opacity="0.8"/>
+                <text x="315" y="214" fill="#a7f3d0" font-size="11" text-anchor="start">眼睛水平線</text>
+
+                <!-- 中央垂直對稱軸 -->
+                <line x1="200" y1="60" x2="200" y2="460" stroke="#ffffff" stroke-width="1" stroke-dasharray="4,4" opacity="0.4"/>
+
+                <!-- 臉部橢圓輔助框 -->
+                <ellipse id="faceGuideEllipse" cx="200" cy="225" rx="95" ry="125" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="8,6"/>
+
+                <!-- 下巴最低處參考線 -->
+                <line x1="120" y1="350" x2="280" y2="350" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="6,4"/>
+                <text x="200" y="366" fill="#38bdf8" font-size="12" text-anchor="middle" font-weight="bold">下巴請對齊此線</text>
+
+                <!-- 肩膀對稱線 -->
+                <path d="M 40 500 C 40 390, 120 375, 200 375 C 280 375, 360 390, 360 500" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6,4" opacity="0.85"/>
+                <text x="200" y="420" fill="#fbbf24" font-size="12" text-anchor="middle" font-weight="bold">雙肩保持水平、勿聳肩</text>
+            </svg>
+
+            <!-- 倒數計時顯示器 -->
+            <div id="countdownOverlay" class="countdown-overlay hidden">
+                <span id="countdownNumber" class="countdown-number">3</span>
+            </div>
+
+            <!-- 權限錯誤或啟動提示畫面 -->
+            <div id="cameraErrorOverlay" class="error-overlay hidden">
+                <svg width="48" height="48" style="color: #fb7185; margin-bottom: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                </svg>
+                <p id="errorMsgText" class="error-msg">無法存取相機，請確認瀏覽器已允許相機權限，且網址為 HTTPS 安全連線。</p>
+                <button id="retryCameraBtn" type="button" class="btn retry-btn">重新啟動相機</button>
+            </div>
+        </div>
+
+        <!-- 環境與人像即時檢測指標 -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">光線充足度</div>
+                <div id="lightVal" class="metric-value warn">檢測中...</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">左右受光均勻</div>
+                <div id="balanceVal" class="metric-value warn">檢測中...</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">背景純淨度</div>
+                <div id="bgVal" class="metric-value warn">檢測中...</div>
+            </div>
+        </div>
+
+        <!-- 控制按鈕區 -->
+        <div class="controls">
+            <button id="switchCameraBtn" type="button" class="btn btn-secondary">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                切換鏡頭
+            </button>
+
+            <button id="captureBtn" type="button" class="btn btn-primary">
+                <span class="shutter-dot" aria-hidden="true"></span>
+                拍攝並儲存
+            </button>
+
+            <button id="timerCaptureBtn" type="button" class="btn btn-secondary">
+                <svg width="18" height="18" style="color: #38bdf8;" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                3秒自拍
+            </button>
+        </div>
+    </main>
+
+    <!-- 隱藏的畫布：用於即時像素分析與最終 1吋證件照裁切輸出 -->
+    <canvas id="analysisCanvas" class="hidden"></canvas>
+    <canvas id="outputCanvas" class="hidden"></canvas>
+
+    <!-- 拍攝完成預覽與相簿儲存提示視窗 -->
+    <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="resultModalTitle" class="modal-title">
+                    <span class="status-dot good"></span>
+                    1吋證件照已生成
+                </h2>
+                <span class="ratio-tag">4:5 標準比例</span>
+            </div>
+
+            <div class="preview-box">
+                <img id="resultImage" src="" alt="拍攝結果">
+            </div>
+
+            <div class="notice-box">
+                <p class="notice-title">✓ 已觸發自動下載至手機！</p>
+                <p>若您的手機（如 iPhone Safari）未自動存入相簿，請<strong>長按上方照片</strong>並選擇「<strong>儲存到照片</strong>」，或點擊下方按鈕。</p>
+            </div>
+
+            <div class="modal-actions">
+                <button id="retakeBtn" type="button" class="btn btn-secondary">重新拍攝</button>
+                <button id="manualDownloadBtn" type="button" class="btn btn-primary">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    再次下載
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 拍攝規範說明彈窗 -->
+    <div id="guideModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+        <div class="modal-card">
+            <h3 id="guideModalTitle" class="guide-heading">📋 1吋正面脫帽證件照規範</h3>
+            <ul class="guide-list">
+                <li>
+                    <span class="guide-num">1.</span>
+                    <span><strong>背景純白：</strong>請站在白色牆壁前拍攝，避免背景出現雜物或強烈陰影。</span>
+                </li>
+                <li>
+                    <span class="guide-num">2.</span>
+                    <span><strong>正面脫帽：</strong>不可配戴帽子、頭巾或有色眼鏡，五官（含雙耳、眉毛）需清晰可見。</span>
+                </li>
+                <li>
+                    <span class="guide-num">3.</span>
+                    <span><strong>光線均勻：</strong>請面向窗戶或光源拍攝，確保臉部左右亮度一致，避免背光黑臉。</span>
+                </li>
+                <li>
+                    <span class="guide-num">4.</span>
+                    <span><strong>隱私安全：</strong>純本地端執行且封鎖對外網路傳輸，影像僅在瀏覽器記憶體短暫處理並於關閉或重拍時釋放。</span>
+                </li>
+            </ul>
+            <button id="closeGuideBtn" type="button" class="btn btn-primary full-width-btn">我知道了，開始拍攝</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 1吋證件照輔助拍攝器 - 核心邏輯
+         * 完全本地端運算 (Client-Side Only)，CSP 封鎖對外傳輸，並以 Blob / ObjectURL 即時釋放記憶體
+         */
+        const video = document.getElementById('videoElement');
+        const analysisCanvas = document.getElementById('analysisCanvas');
+        const analysisCtx = analysisCanvas.getContext('2d', { willReadFrequently: true });
+        const outputCanvas = document.getElementById('outputCanvas');
+        const outputCtx = outputCanvas.getContext('2d');
+
+        const statusBanner = document.getElementById('statusBanner');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const brightnessBadge = document.getElementById('brightnessBadge');
+        const lightVal = document.getElementById('lightVal');
+        const balanceVal = document.getElementById('balanceVal');
+        const bgVal = document.getElementById('bgVal');
+        const faceGuideEllipse = document.getElementById('faceGuideEllipse');
+        const cameraErrorOverlay = document.getElementById('cameraErrorOverlay');
+        const errorMsgText = document.getElementById('errorMsgText');
+        const resultImage = document.getElementById('resultImage');
+
+        let currentStream = null;
+        let facingMode = 'user';
+        let analysisInterval = null;
+        let lastCapturedBlob = null;
+        let previewObjectUrl = null;
+        let isCountingDown = false;
+
+        function clearPreviewObjectUrl() {
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+            resultImage.removeAttribute('src');
+        }
+
+        function releaseCapturedData() {
+            clearPreviewObjectUrl();
+            lastCapturedBlob = null;
+            outputCanvas.width = 0;
+            outputCanvas.height = 0;
+        }
+
+        async function startCamera() {
+            stopCamera();
+            cameraErrorOverlay.classList.add('hidden');
+            updateStatus('warning', '正在請求相機權限...');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showCameraError('您的瀏覽器不支援相機存取，或目前網頁未使用 HTTPS 安全連線（GitHub Pages 預設支援 HTTPS）。');
+                return;
+            }
+
+            try {
+                const constraints = {
+                    audio: false,
+                    video: {
+                        facingMode: facingMode,
+                        width: { ideal: 1280 },
+                        height: { ideal: 1600 }
+                    }
+                };
+
+                currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = currentStream;
+
+                if (facingMode === 'user') {
+                    video.classList.add('mirror-video');
+                } else {
+                    video.classList.remove('mirror-video');
+                }
+
+                video.onloadedmetadata = () => {
+                    video.play();
+                    startEnvironmentAnalysis();
+                };
+            } catch (err) {
+                let msg = '無法啟動相機，請確認已允許相機存取權限。';
+                if (err.name === 'NotAllowedError') {
+                    msg = '您拒絕了相機權限，請至手機瀏覽器設定中開啟相機權限後重試。';
+                } else if (err.name === 'NotFoundError') {
+                    msg = '找不到可用的攝影機裝置。';
+                }
+                showCameraError(msg);
+            }
+        }
+
+        function stopCamera() {
+            if (analysisInterval) {
+                clearInterval(analysisInterval);
+                analysisInterval = null;
+            }
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+        }
+
+        function showCameraError(msg) {
+            errorMsgText.textContent = msg;
+            cameraErrorOverlay.classList.remove('hidden');
+            updateStatus('error', '相機未就緒');
+        }
+
+        function startEnvironmentAnalysis() {
+            const sampleW = 120;
+            const sampleH = 150;
+            analysisCanvas.width = sampleW;
+            analysisCanvas.height = sampleH;
+
+            analysisInterval = setInterval(() => {
+                if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+
+                const cropRect = calculateCropRect(video.videoWidth, video.videoHeight, 4 / 5);
+                analysisCtx.drawImage(
+                    video,
+                    cropRect.sx, cropRect.sy, cropRect.sWidth, cropRect.sHeight,
+                    0, 0, sampleW, sampleH
+                );
+
+                const imgData = analysisCtx.getImageData(0, 0, sampleW, sampleH).data;
+
+                let totalLum = 0;
+                let leftFaceLum = 0, leftCount = 0;
+                let rightFaceLum = 0, rightCount = 0;
+                let bgLum = 0, bgVariance = 0, bgCount = 0;
+                const bgPixels = [];
+
+                for (let y = 0; y < sampleH; y++) {
+                    for (let x = 0; x < sampleW; x++) {
+                        const idx = (y * sampleW + x) * 4;
+                        const r = imgData[idx];
+                        const g = imgData[idx + 1];
+                        const b = imgData[idx + 2];
+                        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                        totalLum += lum;
+
+                        if (y >= 40 && y <= 100 && x >= 35 && x <= 85) {
+                            if (x < 60) {
+                                leftFaceLum += lum;
+                                leftCount++;
+                            } else {
+                                rightFaceLum += lum;
+                                rightCount++;
+                            }
+                        }
+
+                        if (y < 22 || ((x < 20 || x > 100) && y < 105)) {
+                            bgLum += lum;
+                            bgPixels.push(lum);
+                            bgCount++;
+                        }
+                    }
+                }
+
+                const avgLum = totalLum / (sampleW * sampleH);
+                const avgLeft = leftCount ? leftFaceLum / leftCount : avgLum;
+                const avgRight = rightCount ? rightFaceLum / rightCount : avgLum;
+                const faceAvg = (avgLeft + avgRight) / 2;
+                const sideDiff = Math.abs(avgLeft - avgRight);
+                const avgBg = bgCount ? bgLum / bgCount : avgLum;
+
+                for (let i = 0; i < bgPixels.length; i++) {
+                    bgVariance += Math.pow(bgPixels[i] - avgBg, 2);
+                }
+                const bgStdDev = bgCount ? Math.sqrt(bgVariance / bgCount) : 0;
+
+                const brightnessScore = Math.min(100, Math.round((faceAvg / 255) * 100));
+                brightnessBadge.textContent = `臉部亮度: ${brightnessScore}%`;
+
+                if (faceAvg < 75) {
+                    lightVal.textContent = '光線過暗';
+                    lightVal.className = 'metric-value bad';
+                } else if (faceAvg > 225) {
+                    lightVal.textContent = '過曝太亮';
+                    lightVal.className = 'metric-value warn';
+                } else {
+                    lightVal.textContent = '光線良好';
+                    lightVal.className = 'metric-value ok';
+                }
+
+                if (sideDiff > 28) {
+                    balanceVal.textContent = '光線不均';
+                    balanceVal.className = 'metric-value warn';
+                } else {
+                    balanceVal.textContent = '受光均勻';
+                    balanceVal.className = 'metric-value ok';
+                }
+
+                if (bgStdDev > 36) {
+                    bgVal.textContent = '背景較雜亂';
+                    bgVal.className = 'metric-value warn';
+                } else if (avgBg < 110) {
+                    bgVal.textContent = '背景偏暗';
+                    bgVal.className = 'metric-value warn';
+                } else {
+                    bgVal.textContent = '背景純淨';
+                    bgVal.className = 'metric-value ok';
+                }
+
+                if (faceAvg < 75) {
+                    updateStatus('error', '⚠️ 環境光線不足，請移至明亮處或開啟補光');
+                    faceGuideEllipse.setAttribute('stroke', '#fb7185');
+                } else if (faceAvg > 225) {
+                    updateStatus('warning', '⚠️ 臉部過曝太亮，請避開直射強光');
+                    faceGuideEllipse.setAttribute('stroke', '#fbbf24');
+                } else if (sideDiff > 28) {
+                    const brightSide = avgLeft > avgRight ? '右側' : '左側';
+                    updateStatus('warning', `⚠️ 臉部受光不均，請調整角度讓${brightSide}受光`);
+                    faceGuideEllipse.setAttribute('stroke', '#fbbf24');
+                } else if (bgStdDev > 36 || avgBg < 110) {
+                    updateStatus('warning', '💡 建議站到純白色牆壁前，證件照效果最佳');
+                    faceGuideEllipse.setAttribute('stroke', '#38bdf8');
+                } else {
+                    updateStatus('good', '✅ 光線與背景良好！請對齊框線並保持微笑');
+                    faceGuideEllipse.setAttribute('stroke', '#34d399');
+                }
+            }, 400);
+        }
+
+        function updateStatus(type, message) {
+            statusText.textContent = message;
+            if (type === 'error') {
+                statusBanner.className = 'status-banner status-error';
+                statusDot.className = 'status-dot ping';
+            } else if (type === 'warning') {
+                statusBanner.className = 'status-banner status-warning';
+                statusDot.className = 'status-dot pulse';
+            } else {
+                statusBanner.className = 'status-banner status-good';
+                statusDot.className = 'status-dot good';
+            }
+        }
+
+        function calculateCropRect(srcW, srcH, targetAspect) {
+            const srcAspect = srcW / srcH;
+            let sWidth, sHeight, sx, sy;
+
+            if (srcAspect > targetAspect) {
+                sHeight = srcH;
+                sWidth = srcH * targetAspect;
+                sx = (srcW - sWidth) / 2;
+                sy = 0;
+            } else {
+                sWidth = srcW;
+                sHeight = srcW / targetAspect;
+                sx = 0;
+                sy = (srcH - sHeight) / 2;
+            }
+            return { sx, sy, sWidth, sHeight };
+        }
+
+        function capturePhoto() {
+            if (!currentStream || video.readyState !== video.HAVE_ENOUGH_DATA) return;
+
+            releaseCapturedData();
+
+            const outW = 800;
+            const outH = 1000;
+            outputCanvas.width = outW;
+            outputCanvas.height = outH;
+
+            const cropRect = calculateCropRect(video.videoWidth, video.videoHeight, outW / outH);
+
+            outputCtx.save();
+            if (facingMode === 'user') {
+                outputCtx.translate(outW, 0);
+                outputCtx.scale(-1, 1);
+            }
+
+            outputCtx.drawImage(
+                video,
+                cropRect.sx, cropRect.sy, cropRect.sWidth, cropRect.sHeight,
+                0, 0, outW, outH
+            );
+            outputCtx.restore();
+
+            outputCanvas.toBlob((blob) => {
+                if (!blob) return;
+                lastCapturedBlob = blob;
+                previewObjectUrl = URL.createObjectURL(blob);
+                resultImage.src = previewObjectUrl;
+                document.getElementById('resultModal').classList.remove('hidden');
+                triggerBlobDownload(blob);
+            }, 'image/jpeg', 0.95);
+        }
+
+        function triggerBlobDownload(blob) {
+            if (!blob) return;
+            let downloadUrl = null;
+            try {
+                const now = new Date();
+                const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+                const filename = `1inch_ID_Photo_${timestamp}.jpg`;
+
+                downloadUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = downloadUrl;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } finally {
+                if (downloadUrl) {
+                    setTimeout(() => URL.revokeObjectURL(downloadUrl), 1500);
+                }
+            }
+        }
+
+        function startCountdownCapture() {
+            if (isCountingDown) return;
+            isCountingDown = true;
+
+            const overlay = document.getElementById('countdownOverlay');
+            const numDisplay = document.getElementById('countdownNumber');
+            let count = 3;
+
+            overlay.classList.remove('hidden');
+            numDisplay.textContent = count;
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    numDisplay.textContent = count;
+                } else {
+                    clearInterval(timer);
+                    overlay.classList.add('hidden');
+                    isCountingDown = false;
+                    capturePhoto();
+                }
+            }, 1000);
+        }
+
+        document.getElementById('captureBtn').addEventListener('click', capturePhoto);
+        document.getElementById('timerCaptureBtn').addEventListener('click', startCountdownCapture);
+
+        document.getElementById('switchCameraBtn').addEventListener('click', () => {
+            facingMode = facingMode === 'user' ? 'environment' : 'user';
+            startCamera();
+        });
+
+        document.getElementById('retryCameraBtn').addEventListener('click', startCamera);
+
+        document.getElementById('retakeBtn').addEventListener('click', () => {
+            document.getElementById('resultModal').classList.add('hidden');
+            releaseCapturedData();
+        });
+
+        document.getElementById('manualDownloadBtn').addEventListener('click', () => {
+            if (lastCapturedBlob) {
+                triggerBlobDownload(lastCapturedBlob);
+            }
+        });
+
+        document.getElementById('toggleGuideBtn').addEventListener('click', () => {
+            document.getElementById('guideModal').classList.remove('hidden');
+        });
+
+        document.getElementById('closeGuideBtn').addEventListener('click', () => {
+            document.getElementById('guideModal').classList.add('hidden');
+        });
+
+        window.addEventListener('pagehide', () => {
+            stopCamera();
+            releaseCapturedData();
+        });
+        window.addEventListener('load', startCamera);
+    </script>
+</body>
+</html>
